@@ -2046,7 +2046,11 @@ const ENVS={
 const CODES={'!MILLION!':'million','!МИЛЛИОН!':'million','!ALLCARS!':'all','!ВСЕМАШИНЫ!':'all','!MAXUP!':'maxup','!ПРОКАЧКА!':'maxup'};
 
 /* ================= save ================= */
-const KEY='pardalpardo_yx_v1';
+const PLAT='vk';/*PLAT*/ const VK=PLAT==='vk';
+/* VK Play: сохранение своё у каждого аккаунта (uid приходит в адресе игры). Прогресс гостя переходит к аккаунту при первом входе */
+const VK_UID=VK?(new URLSearchParams(location.search).get('uid')||''):'';
+const KEY=VK?'blatnye_vk_v1_'+(VK_UID||'guest'):'pardalpardo_yx_v1';
+if(VK&&VK_UID)try{const gk='blatnye_vk_v1_guest';if(!localStorage.getItem(KEY)&&localStorage.getItem(gk)){localStorage.setItem(KEY,localStorage.getItem(gk));localStorage.removeItem(gk)}}catch(e){}
 const DEF={cash:0,unl:[],owned:['r_kroha'],sel:'r_kroha',up:{},col:{},best:{},set:{units:'kmh',auto:false,sound:true,cam:0,hq:true,steer:1,traffic:1,crFx:0,tctl:'btn',tsens:2,tsize:1,tmir:false,vib:true},custom:[]};
 const TMULT={.5:.8,1:1,1.5:1.25,2:1.5};
 let S=null;
@@ -2070,7 +2074,6 @@ let G_NEW=false;if(!S.set.g||typeof S.set.g!=='object'){G_NEW=!localStorage.getI
 else S.set.g=Object.assign({},GPRE[S.set.gq]||GPRE.high,S.set.g);if(G_NEW)S.set.ga=1;
 const gqMatch=()=>Object.keys(GPRE).find(k=>Object.keys(GPRE[k]).every(x=>String(GPRE[k][x])===String(S.set.g[x])))||'custom';if(!Array.isArray(S.custom))S.custom=[];
 let YSDK=null,YPLAYER=null,cloudT=0;
-const PLAT='vk';/*PLAT*/ const VK=PLAT==='vk';
 function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  if(YPLAYER){clearTimeout(cloudT);cloudT=setTimeout(()=>{try{YPLAYER.setData({save:S},true).catch(()=>{})}catch(e){}},2500)}}
 const ups=id=>S.up[id]||(S.up[id]=[0,0,0,0]);
@@ -5761,7 +5764,10 @@ async function initVK(){const app=VKQ.get('appid');
   paymentFrameUrlCallback:()=>{},getAuthTokenCallback:r=>vkFire('token',r),
   paymentReceivedCallback:d=>{const id=S.vkPend;if(id)vkGrant(id);vkFire('paid',d)},
   paymentWindowClosedCallback:()=>vkFire('closed'),userConfirmCallback:()=>{},paymentFrameItem:()=>{},getGameInventoryItems:()=>{}};
- try{VKAPI=await window.iframeApi(cb)}catch(e){VKAPI=null;console.warn('vk api',e)}}
+ try{VKAPI=await window.iframeApi(cb)}catch(e){VKAPI=null;console.warn('vk api',e);return}
+ try{const st=vkStatus(await vkAsk('getLoginStatus','status',8000));
+  if(st===1){try{VKAPI.registerUser()}catch(e){}return} // вошёл в VK Play, но в игре ещё не зарегистрирован: регистрируем сразу, страница перезагрузится
+  if(st>=2){const inf=await vkAsk('userInfo','info',8000);const u=inf&&(inf.uid||inf.user_id);if(u&&VK_UID&&String(u)!==String(VK_UID))console.warn('vk uid mismatch')}}catch(e){}}
 async function vkBuy(it,b){if(!VKAPI){shopMsg('Покупки работают, когда игра открыта на VK Play.');return}
  b.disabled=true;shopMsg('');
  const st=vkStatus(await vkAsk('getLoginStatus','status',8000));
