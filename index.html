@@ -2050,6 +2050,14 @@ const PLAT='vk';/*PLAT*/ const VK=PLAT==='vk';
 /* VK Play: сохранение своё у каждого аккаунта (uid приходит в адресе игры). Прогресс гостя переходит к аккаунту при первом входе */
 const VK_UID=VK?(new URLSearchParams(location.search).get('uid')||''):'';
 const KEY=VK?'blatnye_vk_v1_'+(VK_UID||'guest'):'pardalpardo_yx_v1';
+/* VK Play: облачные сохранения на своём сервере (Cloudflare). Сервер проверяет подпись sign из адреса игры,
+   поэтому отправляем ему все параметры, которые прислал VK Play */
+const VK_CLOUD='https://blatnye-saves.duku3390.workers.dev';
+const VK_CLOUD_ON=VK&&!!VK_UID&&(new URLSearchParams(location.search).has('sign')||/^test/.test(VK_UID));
+let vkCloudT=0,vkCloudLast=0,vkCloudReady=false;
+function vkCloudPush(keep){if(!VK_CLOUD_ON||!vkCloudReady)return;vkCloudLast=Date.now();clearTimeout(vkCloudT);vkCloudT=0;
+ try{const body=JSON.stringify({t:S.t||Date.now(),data:S});fetch(VK_CLOUD+'/save'+location.search,{method:'PUT',headers:{'Content-Type':'application/json'},body,keepalive:!!keep&&body.length<60000}).catch(()=>{})}catch(e){}}
+function vkCloudLater(){if(!VK_CLOUD_ON||!vkCloudReady||vkCloudT)return;vkCloudT=setTimeout(()=>vkCloudPush(),Math.max(3000,30000-(Date.now()-vkCloudLast)))}
 if(VK&&VK_UID)try{const gk='blatnye_vk_v1_guest';if(!localStorage.getItem(KEY)&&localStorage.getItem(gk)){localStorage.setItem(KEY,localStorage.getItem(gk));localStorage.removeItem(gk)}}catch(e){}
 const DEF={cash:0,unl:[],owned:['r_kroha'],sel:'r_kroha',up:{},col:{},best:{},set:{units:'kmh',auto:false,sound:true,cam:0,hq:true,steer:1,traffic:1,crFx:0,tctl:'btn',tsens:2,tsize:1,tmir:false,vib:true},custom:[]};
 const TMULT={.5:.8,1:1,1.5:1.25,2:1.5};
@@ -2075,7 +2083,8 @@ else S.set.g=Object.assign({},GPRE[S.set.gq]||GPRE.high,S.set.g);if(G_NEW)S.set.
 const gqMatch=()=>Object.keys(GPRE).find(k=>Object.keys(GPRE[k]).every(x=>String(GPRE[k][x])===String(S.set.g[x])))||'custom';if(!Array.isArray(S.custom))S.custom=[];
 let YSDK=null,YPLAYER=null,cloudT=0;
 function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
- if(YPLAYER){clearTimeout(cloudT);cloudT=setTimeout(()=>{try{YPLAYER.setData({save:S},true).catch(()=>{})}catch(e){}},2500)}}
+ if(YPLAYER){clearTimeout(cloudT);cloudT=setTimeout(()=>{try{YPLAYER.setData({save:S},true).catch(()=>{})}catch(e){}},2500)}
+ if(VK)vkCloudLater()}
 const ups=id=>S.up[id]||(S.up[id]=[0,0,0,0]);
 const carColor=c=>c.nopaint?c.color:(S.col[c.id]??c.color);
 /* покраска: у каждой машины 3 бесплатных цвета (родной, белый, серебристый), чёрный и остальная палитра — $1 000 за машину */
@@ -5752,8 +5761,19 @@ function vkAsk(method,name,ms=15000){return new Promise(res=>{let done=false;con
 const vkStatus=r=>{if(r==null)return -1;if(typeof r==='number')return r;for(const k of['loginStatus','login_status','status_code','code'])if(typeof r[k]==='number')return r[k];if(typeof r.status==='number')return r.status;return -1};
 function vkGrant(id){const it=SHOP.find(x=>x.id===id);if(!it)return;
  if(it.perm)S[it.perm]=true;else if(!(it.once&&S.starterGot)){if(it.cash)S.cash+=it.cash;if(it.leg)S.legRolls=(S.legRolls||0)+it.leg;if(it.once)S.starterGot=true}
- S.vkPend=null;save();updCash();try{updLeg()}catch(e){}shopMsg('Готово! '+it.d)}
-async function initVK(){const app=VKQ.get('appid');
+ S.vkPend=null;save();vkCloudPush();updCash();try{updLeg()}catch(e){}shopMsg('Готово! '+it.d)}
+async function vkCloudLoad(){if(!VK_CLOUD_ON)return;
+ try{const r=await fetch(VK_CLOUD+'/save'+location.search);if(!r.ok){console.warn('cloud',r.status);return}const j=await r.json();const c=j&&j.data;
+  // на устройстве, которое ещё ни разу не сверялось с облаком, берём облако, если там прогресса не меньше
+  const prog=x=>((x.owned||[]).length*1e9)+(x.cash||0);
+  const take=c&&(S.vkSync?(j.t||c.t||0)>(S.t||0):prog(c)>=prog(S));
+  if(take){for(const k in S)delete S[k];Object.assign(S,JSON.parse(JSON.stringify(DEF)),c);S.set=Object.assign({},DEF.set,c.set||{});migrateCars();migAch();migV2();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+   try{if(LANG!==(S.set.lang==='en'?'en':'ru')){LANG=S.set.lang==='en'?'en':'ru';applyLang()}}catch(e){}
+   setPlayerCar();placeShowroom();updCash();updAchBadge();if(G.state==='garage')gShow()}
+  vkCloudReady=true;const was=S.vkSync;S.vkSync=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!c||(!take&&(!was||(S.t||0)>(j.t||0))))vkCloudPush()}catch(e){console.warn('cloud',e)}}
+addEventListener('pagehide',()=>{if(vkCloudT)vkCloudPush(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&vkCloudT)vkCloudPush(true)});
+async function initVK(){const app=VKQ.get('appid');vkCloudLoad();
  try{const l=(VKQ.get('lang')||'').slice(0,2);if(l&&!(S.set&&S.set.lang)){const nl=['ru','be','kk','uk','uz'].includes(l)?'ru':'en';if(nl!==LANG){LANG=nl;applyLang()}}}catch(e){}
  if(!app)return;
  const ok=await new Promise(res=>{const sc=document.createElement('script');sc.src='https://vkplay.ru/app/'+encodeURIComponent(app)+'/static/mailru.core.js';sc.async=true;sc.onload=()=>res(!!window.iframeApi);sc.onerror=()=>res(false);document.head.appendChild(sc);setTimeout(()=>res(!!window.iframeApi),10000)});
