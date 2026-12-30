@@ -5778,7 +5778,7 @@ async function vkCloudLoad(){if(!VK_CLOUD_ON)return;
   vkCloudReady=true;setTimeout(()=>vkClaim(1),500);const was=S.vkSync;S.vkSync=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!c||(!take&&(!was||(S.t||0)>(j.t||0))))vkCloudPush()}catch(e){console.warn('cloud',e)}}
 addEventListener('pagehide',()=>{if(vkCloudT)vkCloudPush(true)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&vkCloudT)vkCloudPush(true)});
-async function initVK(){const app=VKQ.get('appid');vkCloudLoad();
+async function initVK(){const app=VKQ.get('appid')||(VKQ.has('status')||VKQ.has('currency')?'53665':'');vkCloudLoad(); // 53665 — ID игры (GMRID) на VK Play; незарегистрированным игрокам VK Play не передаёт appid
  try{const l=(VKQ.get('lang')||'').slice(0,2);if(l&&!(S.set&&S.set.lang)){const nl=['ru','be','kk','uk','uz'].includes(l)?'ru':'en';if(nl!==LANG){LANG=nl;applyLang()}}}catch(e){}
  if(!app)return;
  const ok=await new Promise(res=>{const sc=document.createElement('script');sc.src='https://vkplay.ru/app/'+encodeURIComponent(app)+'/static/mailru.core.js';sc.async=true;sc.onload=()=>res(!!window.iframeApi);sc.onerror=()=>res(false);document.head.appendChild(sc);setTimeout(()=>res(!!window.iframeApi),10000)});
