@@ -5760,7 +5760,9 @@ function vkFire(name,d){const L=vkWait[name]||[];vkWait[name]=[];for(const f of 
 function vkAsk(method,name,ms=15000){return new Promise(res=>{let done=false;const fin=d=>{if(!done){done=true;clearTimeout(t);vkLog(method,d);res(d)}};const t=setTimeout(()=>fin(null),ms);vkOn(name,fin);try{const p=VKAPI[method]();if(p&&p.then)p.then(v=>{if(v!=null&&v!==true&&v!==undefined)fin(v)},()=>{})}catch(e){vkLog('err',method,String(e));fin(null)}})}
 const vkNum=v=>{if(typeof v==='number')return v;if(typeof v==='string'&&/^\d+$/.test(v.trim()))return +v;return null};
 const vkStatus=r=>{if(r==null)return -1;let n=vkNum(r);if(n!=null)return n;if(typeof r==='object'){for(const k of['loginStatus','login_status','status_code','code','status','result','data']){n=vkNum(r[k]);if(n!=null)return n;if(r[k]&&typeof r[k]==='object'){const m=vkStatus(r[k]);if(m>=0)return m}}}return -1};
-const vkLog=(...a)=>{try{console.log('[VKDBG]',...a.map(x=>typeof x==='object'?JSON.stringify(x):x))}catch(e){}};
+let vkDbgEl=null;
+const vkLog=(...a)=>{try{const line=a.map(x=>typeof x==='object'?JSON.stringify(x):String(x)).join(' ');console.log('[VKDBG]',line);
+ if(new URLSearchParams(location.search).has('vkdbg')){if(!vkDbgEl){vkDbgEl=document.createElement('pre');vkDbgEl.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99999;max-width:60vw;max-height:45vh;overflow:auto;background:rgba(0,0,0,.8);color:#7f7;font:12px monospace;padding:8px;white-space:pre-wrap;pointer-events:none';document.body.appendChild(vkDbgEl)}vkDbgEl.textContent+=line.slice(0,400)+'\n'}}catch(e){}};
 let vkClaiming=false;
 async function vkClaim(tries=1){if(!VK_CLOUD_ON||vkClaiming)return 0;vkClaiming=true;let got=0;
  try{for(let i=0;i<tries&&!got;i++){if(i)await new Promise(r=>setTimeout(r,2500));
@@ -5780,7 +5782,7 @@ async function vkCloudLoad(){if(!VK_CLOUD_ON)return;
   vkCloudReady=true;setTimeout(()=>vkClaim(1),500);const was=S.vkSync;S.vkSync=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!c||(!take&&(!was||(S.t||0)>(j.t||0))))vkCloudPush()}catch(e){console.warn('cloud',e)}}
 addEventListener('pagehide',()=>{if(vkCloudT)vkCloudPush(true)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&vkCloudT)vkCloudPush(true)});
-async function initVK(){const app=VKQ.get('appid')||(VKQ.has('status')||VKQ.has('currency')?'53665':'');vkCloudLoad(); // 53665 — ID игры (GMRID) на VK Play; незарегистрированным игрокам VK Play не передаёт appid
+async function initVK(){vkLog('params',[...VKQ.keys()].join(','),'status='+VKQ.get('status'));const app=VKQ.get('appid')||(VKQ.has('status')||VKQ.has('currency')?'53665':'');vkCloudLoad(); // 53665 — ID игры (GMRID) на VK Play; незарегистрированным игрокам VK Play не передаёт appid
  try{const l=(VKQ.get('lang')||'').slice(0,2);if(l&&!(S.set&&S.set.lang)){const nl=['ru','be','kk','uk','uz'].includes(l)?'ru':'en';if(nl!==LANG){LANG=nl;applyLang()}}}catch(e){}
  if(!app)return;
  const ok=await new Promise(res=>{const sc=document.createElement('script');sc.src='https://vkplay.ru/app/'+encodeURIComponent(app)+'/static/mailru.core.js';sc.async=true;sc.onload=()=>res(!!window.iframeApi);sc.onerror=()=>res(false);document.head.appendChild(sc);setTimeout(()=>res(!!window.iframeApi),10000)});
