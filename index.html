@@ -5757,8 +5757,10 @@ const VK_RUB=!VKQ.get('currency')||VKQ.get('currency').toUpperCase()==='RUB';
 const VK_PRICE={starter:49,cash_s:29,cash_m:79,cash_l:199,cash_xl:499,leg5:99,money_x15:149};
 function vkOn(name,fn){(vkWait[name]=vkWait[name]||[]).push(fn)}
 function vkFire(name,d){const L=vkWait[name]||[];vkWait[name]=[];for(const f of L)try{f(d)}catch(e){}}
-function vkAsk(method,name,ms=15000){return new Promise(res=>{let done=false;const t=setTimeout(()=>{if(!done){done=true;res(null)}},ms);vkOn(name,d=>{if(!done){done=true;clearTimeout(t);res(d)}});try{VKAPI[method]()}catch(e){done=true;clearTimeout(t);res(null)}})}
-const vkStatus=r=>{if(r==null)return -1;if(typeof r==='number')return r;for(const k of['loginStatus','login_status','status_code','code'])if(typeof r[k]==='number')return r[k];if(typeof r.status==='number')return r.status;return -1};
+function vkAsk(method,name,ms=15000){return new Promise(res=>{let done=false;const fin=d=>{if(!done){done=true;clearTimeout(t);vkLog(method,d);res(d)}};const t=setTimeout(()=>fin(null),ms);vkOn(name,fin);try{const p=VKAPI[method]();if(p&&p.then)p.then(v=>{if(v!=null&&v!==true&&v!==undefined)fin(v)},()=>{})}catch(e){vkLog('err',method,String(e));fin(null)}})}
+const vkNum=v=>{if(typeof v==='number')return v;if(typeof v==='string'&&/^\d+$/.test(v.trim()))return +v;return null};
+const vkStatus=r=>{if(r==null)return -1;let n=vkNum(r);if(n!=null)return n;if(typeof r==='object'){for(const k of['loginStatus','login_status','status_code','code','status','result','data']){n=vkNum(r[k]);if(n!=null)return n;if(r[k]&&typeof r[k]==='object'){const m=vkStatus(r[k]);if(m>=0)return m}}}return -1};
+const vkLog=(...a)=>{try{console.log('[VKDBG]',...a.map(x=>typeof x==='object'?JSON.stringify(x):x))}catch(e){}};
 let vkClaiming=false;
 async function vkClaim(tries=1){if(!VK_CLOUD_ON||vkClaiming)return 0;vkClaiming=true;let got=0;
  try{for(let i=0;i<tries&&!got;i++){if(i)await new Promise(r=>setTimeout(r,2500));
@@ -5789,9 +5791,11 @@ async function initVK(){const app=VKQ.get('appid')||(VKQ.has('status')||VKQ.has(
   paymentFrameUrlCallback:()=>{},getAuthTokenCallback:r=>vkFire('token',r),
   paymentReceivedCallback:d=>{if(VK_CLOUD_ON)vkClaim(12);else{const id=S.vkPend;if(id)vkGrant(id)}vkFire('paid',d)},
   paymentWindowClosedCallback:()=>vkFire('closed'),userConfirmCallback:()=>{},paymentFrameItem:()=>{},getGameInventoryItems:()=>{}};
+ for(const k in cb)if(typeof cb[k]==='function'){const f=cb[k];cb[k]=(...a)=>{vkLog('cb',k,a[0]);return f(...a)}}
  try{VKAPI=await window.iframeApi(cb)}catch(e){VKAPI=null;console.warn('vk api',e);return}
+ vkLog('api ok',Object.keys(VKAPI||{}).join(','));
  try{const st=vkStatus(await vkAsk('getLoginStatus','status',8000));
-  if(st===1){try{VKAPI.registerUser()}catch(e){}return} // вошёл в VK Play, но в игре ещё не зарегистрирован: регистрируем сразу, страница перезагрузится
+  vkLog('status',st);if(st===1){try{VKAPI.registerUser()}catch(e){vkLog('reg err',String(e))}return} // вошёл в VK Play, но в игре ещё не зарегистрирован: регистрируем сразу, страница перезагрузится
   if(st>=2){const inf=await vkAsk('userInfo','info',8000);const u=inf&&(inf.uid||inf.user_id);if(u&&VK_UID&&String(u)!==String(VK_UID))console.warn('vk uid mismatch')}}catch(e){}}
 async function vkBuy(it,b){if(!VKAPI){shopMsg('Покупки работают, когда игра открыта на VK Play.');return}
  b.disabled=true;shopMsg('');
